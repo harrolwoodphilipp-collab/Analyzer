@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Match Analyzer</title>
+<style>
+:root{--bg:#f3f1ea;--panel:#fff;--ink:#1b2a22;--mute:#66736b;--line:#d9d6ca;--acc:#0f6b3c;--bad:#a8321f}
+@media (prefers-color-scheme:dark){:root{--bg:#101914;--panel:#18241d;--ink:#e8efe9;--mute:#93a399;--line:#2b3a31;--acc:#4ade80;--bad:#f08a78}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font:700 28px Georgia,serif;margin:8px 0}h2{font:700 18px Georgia,serif;margin:22px 0 8px}
+.s{color:var(--mute);font-size:14px}.warn{border-left:4px solid var(--bad);background:var(--panel);padding:10px 12px;font-size:14px;margin:12px 0}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}.teams span{padding-bottom:10px;color:var(--mute)}
+input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+button{font:inherit;font-weight:700;padding:11px 20px;border:0;border-radius:6px;background:var(--acc);color:var(--bg);margin-top:12px;cursor:pointer}
+button:disabled{opacity:.6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:14px}
+.box p{margin:6px 0}.pick{border:2px solid var(--acc);background:var(--panel);border-radius:8px;padding:14px;margin-top:12px}
+.pick b{font:700 22px Georgia,serif;color:var(--acc)}.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}.pos{color:var(--acc);font-weight:700}.neg{color:var(--bad)}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Match Analyzer</h1>
+<p class="s">Type any two teams. Home team first.</p>
+<div class="warn">These are statistical estimates from recent results, not guarantees. No system can predict football with 99% certainty. Never stake money you cannot afford to lose.</div>
+<div class="teams"><div><input id="h" placeholder="Arsenal" aria-label="Home team"></div><span>vs</span><div><input id="a" placeholder="Chelsea" aria-label="Away team"></div></div>
+<button id="go">Analyze match</button> <span class="s" id="st"></span>
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id),out=$("out");
+function add(p,t,x,c){const e=document.createElement(t);e.textContent=x;if(c)e.className=c;p.appendChild(e);return e}
+const pc=x=>(x*100).toFixed(1)+"%";
+function team(p,t,inj){const b=add(p,"div","","box");add(b,"b",t.name);
+const s=t.standing;add(b,"p",s?s.league+": "+s.rank+(s.rank==1?"st":s.rank==2?"nd":s.rank==3?"rd":"th")+", "+s.points+" pts, GD "+s.gd:"Standing: not available");
+add(b,"p","Form: "+(t.form.join("; ")||"no data"));
+add(b,"p","Per game: "+t.gf.toFixed(1)+" scored, "+t.ga.toFixed(1)+" conceded"+(t.corners!=null?", "+t.corners.toFixed(1)+" corners, "+t.cards.toFixed(1)+" cards":""));
+add(b,"p","Injuries: "+(inj.join(", ")||"none listed"))}
+function show(r){out.textContent="";
+add(out,"h2",r.home.name+" vs "+r.away.name);
+if(r.fixture)add(out,"p",r.fixture.league+", "+new Date(r.fixture.date).toLocaleString()+", "+(r.fixture.venue||""),"s");
+r.notes.forEach(n=>add(out,"p",n,"s"));
+const g=add(out,"div","","grid");team(g,r.home,r.injuries.home);team(g,r.away,r.injuries.away);
+const h=add(out,"div","","box");h.style.marginTop="10px";add(h,"b","Head-to-head (last "+r.h2h.played+")");
+add(h,"p",r.home.name+" "+r.h2h.homeWins+" wins, "+r.h2h.draws+" draws, "+r.away.name+" "+r.h2h.awayWins+" wins. Average goals "+r.h2h.avgGoals.toFixed(1));
+r.h2h.last.forEach(l=>add(h,"p",l));
+add(out,"p","Expected goals "+r.expected.lh.toFixed(2)+" - "+r.expected.la.toFixed(2)+(r.expected.corners!=null?". Expected corners "+r.expected.corners.toFixed(1)+", cards "+r.expected.cards.toFixed(1):"")+".","s");
+add(out,"h2","Five likeliest outcomes");const w=add(out,"div","","wrap"),t=add(w,"table","");
+const hd=add(t,"tr","");["Outcome","Model","Odds","Edge"].forEach(x=>add(hd,"th",x));
+r.top5.forEach((m,i)=>{const tr=add(t,"tr","");add(tr,"td",(i+1)+". "+m.label);add(tr,"td",pc(m.p));add(tr,"td",m.odds?m.odds.toFixed(2):"-");
+add(tr,"td",m.edge==null?"-":(m.edge>=0?"+":"")+(m.edge*100).toFixed(1)+"%",m.edge>0?"pos":"neg")});
+if(r.best){const p=add(out,"div","","pick");add(p,"div","Best of the five","s");add(p,"b",r.best.label);
+add(p,"div","Model "+pc(r.best.p)+(r.best.odds?" at odds "+r.best.odds.toFixed(2)+". Edge is model probability times odds, minus 1.":". No bookmaker odds were available for this fixture.")+" It can still lose.")}
+add(out,"h2","Likeliest scores");add(out,"p",r.scores.map(s=>s.s+" ("+pc(s.p)+")").join(", "));
+if(r.advice)add(out,"p","API-Football's own advice: "+r.advice,"s")}
+$("go").onclick=async()=>{const h=$("h").value.trim(),a=$("a").value.trim();if(!h||!a){$("st").textContent="Enter both teams.";return}
+$("go").disabled=true;$("st").textContent="Gathering data, this can take 20 seconds...";out.textContent="";
+try{const r=await fetch("/api/analyze?home="+encodeURIComponent(h)+"&away="+encodeURIComponent(a));const j=await r.json();
+if(j.error)throw new Error(j.error);show(j);$("st").textContent=""}catch(e){$("st").textContent="Error: "+e.message}
+$("go").disabled=false};
+</script></main></body></html>
